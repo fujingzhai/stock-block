@@ -190,6 +190,38 @@ export function isClosed(p: Position): boolean {
 export function cost(p: Position): number {
   return p.buyPrice * p.buyQty;
 }
+/** 根据交易记录估算所需本金：累计买入支出减去已收回卖款的峰值。 */
+export function peakCapitalUsed(positions: Position[]): number {
+  const days = new Map<string, { buys: number; priorHoldingSales: number; sameDaySales: number }>();
+  function day(date: string) {
+    let totals = days.get(date);
+    if (!totals) {
+      totals = { buys: 0, priorHoldingSales: 0, sameDaySales: 0 };
+      days.set(date, totals);
+    }
+    return totals;
+  }
+  for (const p of positions) {
+    const purchaseDay = day(p.buyDate);
+    purchaseDay.buys += cost(p);
+    for (const sale of sellLegs(p)) {
+      const proceeds = sale.price * sale.qty;
+      if (sale.date > p.buyDate) day(sale.date).priorHoldingSales += proceeds;
+      else purchaseDay.sameDaySales += proceeds;
+    }
+  }
+
+  let netOutlay = 0;
+  let peak = 0;
+  for (const date of [...days.keys()].sort()) {
+    const totals = days.get(date)!;
+    // 只有成交日期。同日换仓先用旧仓卖款，当日新仓的卖款在买入后入账。
+    netOutlay += totals.buys - totals.priorHoldingSales;
+    peak = Math.max(peak, netOutlay);
+    netOutlay -= totals.sameDaySales;
+  }
+  return peak;
+}
 /** 最后一笔卖出日期；未卖出返回空字符串 */
 export function lastSellDate(p: Position): string {
   const legs = sellLegs(p);

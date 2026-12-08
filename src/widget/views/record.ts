@@ -14,6 +14,7 @@ import {
   hasSell,
   lastSellDate,
   lastSellPrice,
+  peakCapitalUsed,
   realizedPnl,
   remainingQty,
   sellLegs,
@@ -574,8 +575,8 @@ export function mountStockApp(root: HTMLElement, store: StockStore, opts: AppOpt
     const closed = store.positions.filter(isClosed);
     const holding = store.positions.length - closed.length;
     const totalPnl = store.positions.reduce((s, p) => s + (calcPnl(p)?.amount || 0), 0);
-    const totalCost = store.positions.reduce((s, p) => s + p.buyPrice * p.buyQty, 0);
-    const totalPct = totalCost ? totalPnl / totalCost : 0;
+    const capital = peakCapitalUsed(store.positions);
+    const totalPct = capital ? totalPnl / capital : 0;
     const pnlCls = totalPnl > 0 ? "up" : totalPnl < 0 ? "down" : "";
     const headCenter = document.getElementById("headCenter");
     if (headCenter) {
